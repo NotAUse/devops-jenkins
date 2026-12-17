@@ -1,5 +1,6 @@
 package com.example.backend.controller;
 
+import com.example.backend.dto.EntrepriseDto;
 import com.example.backend.model.Entreprise;
 import com.example.backend.repository.EntrepriseRepository;
 import java.util.List;
@@ -16,17 +17,24 @@ public class EntrepriseController {
     }
 
     @GetMapping
-    public List<Entreprise> findAll() {
-        return repository.findAll();
+    public List<EntrepriseDto> findAll() {
+        return repository.findAll().stream().map(this::toDto).toList();
     }
 
     @PostMapping
-    public Entreprise create(@RequestBody Entreprise entreprise) {
-        return repository.save(entreprise);
+    public EntrepriseDto create(@RequestBody EntrepriseDto dto) {
+        Entreprise entreprise = new Entreprise();
+        entreprise.setNom(dto.nom());
+        entreprise.setSecteur(dto.secteur());
+        return toDto(repository.save(entreprise));
     }
 
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         repository.deleteById(id);
+    }
+
+    private EntrepriseDto toDto(Entreprise entreprise) {
+        return new EntrepriseDto(entreprise.getId(), entreprise.getNom(), entreprise.getSecteur());
     }
 }

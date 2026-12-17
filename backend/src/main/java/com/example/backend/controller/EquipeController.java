@@ -1,5 +1,6 @@
 package com.example.backend.controller;
 
+import com.example.backend.dto.EquipeDto;
 import com.example.backend.model.Equipe;
 import com.example.backend.repository.EquipeRepository;
 import java.util.List;
@@ -16,17 +17,24 @@ public class EquipeController {
     }
 
     @GetMapping
-    public List<Equipe> findAll() {
-        return repository.findAll();
+    public List<EquipeDto> findAll() {
+        return repository.findAll().stream().map(this::toDto).toList();
     }
 
     @PostMapping
-    public Equipe create(@RequestBody Equipe equipe) {
-        return repository.save(equipe);
+    public EquipeDto create(@RequestBody EquipeDto dto) {
+        Equipe equipe = new Equipe();
+        equipe.setNom(dto.nom());
+        equipe.setNombreMembres(dto.nombreMembres());
+        return toDto(repository.save(equipe));
     }
 
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         repository.deleteById(id);
+    }
+
+    private EquipeDto toDto(Equipe equipe) {
+        return new EquipeDto(equipe.getId(), equipe.getNom(), equipe.getNombreMembres());
     }
 }
