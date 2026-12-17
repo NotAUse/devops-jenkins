@@ -1,0 +1,48 @@
+pipeline {
+    agent any
+    stages {
+        stage('GIT') {
+            steps { checkout scm }
+        }
+        stage('Build') {
+            steps { dir('backend') { sh 'mvn compile' } }
+        }
+        stage('Tests') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'mysql-backend-credentials', usernameVariable: 'DB_USER', passwordVariable: 'DB_PASS')]) {
+                    sh '''
+                        mkdir -p "$HOME/.m2-docker"
+                        docker run --rm --network devops-network \
+                          -u $(id -u):$(id -g) \
+                          -v "$WORKSPACE/backend":/app -w /app \
+                          -v "$HOME/.m2-docker":/tmp/.m2 \
+                          -e HOME=/tmp \
+                          -e SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/devops_db \
+                          -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
+                          -e SPRING_DATASOURCE_PASSWORD="$DB_PASS" \
+                          maven:3.9-eclipse-temurin-21 mvn -Dmaven.repo.local=/tmp/.m2/repository test
+                    '''
+                }
+            }
+        }
+        stage('SonarQube') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    dir('backend') {
+                        sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=Backend-App-DevOps'
+                    }
+                }
+            }
+        }
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+        stage('Package') {
+            steps { dir('backend') { sh 'mvn package -DskipTests' } }
+        }
+    }
+}
