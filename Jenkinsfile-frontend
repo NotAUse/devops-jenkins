@@ -1,0 +1,54 @@
+pipeline {
+    agent any
+    environment {
+        IMAGE = 'blueq0/frontend-app'
+    }
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+        stage('Docker Build') {
+            steps { dir('frontend') { sh 'docker build -t frontend-app:latest .' } }
+        }
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                        docker tag frontend-app:latest $IMAGE:latest
+                        docker push $IMAGE:latest
+                    '''
+                }
+            }
+        }
+        stage('Deploy Frontend') {
+            steps {
+                sh '''
+                    docker network inspect devops-network >/dev/null 2>&1 || docker network create devops-network
+                    docker pull $IMAGE:latest
+                    docker rm -f frontend-app || true
+                    docker run -d --name frontend-app --network devops-network --restart unless-stopped -p 8084:80 $IMAGE:latest
+                '''
+            }
+        }
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    for i in $(seq 1 12); do
+                        if curl -sf http://localhost:8084 > /dev/null; then
+                            echo "Frontend is up"
+                            docker ps
+                            exit 0
+                        fi
+                        sleep 5
+                    done
+                    docker logs frontend-app
+                    exit 1
+                '''
+            }
+        }
+    }
+    post {
+        success { echo 'FRONTEND PIPELINE COMPLETED SUCCESSFULLY!' }
+    }
+}

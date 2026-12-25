@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestion des Projets</title>
+</head>
+<body>
+    <h1>Gestion des Projets</h1>
+    <h2>Entreprises</h2>
+    <ul id="list"></ul>
+    <form id="form">
+        <input id="nom" placeholder="Nom" required>
+        <input id="secteur" placeholder="Secteur">
+        <button type="submit">Ajouter</button>
+    </form>
+    <script>
+        async function load() {
+            const response = await fetch('/api/entreprises');
+            const data = await response.json();
+            const list = document.getElementById('list');
+            list.replaceChildren();
+            data.forEach(function (e) {
+                const li = document.createElement('li');
+                li.textContent = e.nom + ' - ' + e.secteur;
+                list.appendChild(li);
+            });
+        }
+        document.getElementById('form').addEventListener('submit', async function (event) {
+            event.preventDefault();
+            await fetch('/api/entreprises', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nom: document.getElementById('nom').value,
+                    secteur: document.getElementById('secteur').value
+                })
+            });
+            event.target.reset();
+            load();
+        });
+        load();
+    </script>
+</body>
+</html>
