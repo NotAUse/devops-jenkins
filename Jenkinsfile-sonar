@@ -44,5 +44,17 @@ pipeline {
         stage('Package') {
             steps { dir('backend') { sh 'mvn package -DskipTests' } }
         }
+        stage('Push SonarQube Image') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                        docker pull sonarqube:community
+                        docker tag sonarqube:community $DH_USER/sonarqube:community
+                        docker push $DH_USER/sonarqube:community
+                    '''
+                }
+            }
+        }
     }
 }
